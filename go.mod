@@ -27,7 +27,7 @@ require (
 	go.uber.org/fx v1.24.0
 	gocloud.dev v0.49.0
 	golang.org/x/crypto v0.59.0
-	google.golang.org/api v0.316.0
+	google.golang.org/api v0.317.0
 	gorm.io/driver/postgres v1.6.3
 	gorm.io/gen v0.3.29
 	gorm.io/gorm v1.31.2
