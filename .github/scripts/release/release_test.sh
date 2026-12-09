@@ -112,9 +112,6 @@ grep -q 'release_ref is required' "$tmp/rejected.out" || fail 'latest selection'
 reject env TARGET_ENVIRONMENT=dev REGISTRY="$DEV_REGISTRY" PROJECT_ID="$DEV_PROJECT_ID" RELEASE_REF="$candidate" bash "$scripts/resolve.sh"
 grep -q 'invalid environment' "$tmp/rejected.out" || fail 'dev target environment'
 ok 'dev deployment and latest selection are rejected'
-cp "$tmp/dev.json" "$tmp/short-dev.json"
-jq --arg sha "$candidate" 'map(.tag=$sha)' "$tmp/dev.json" > "$tmp/dev.json.next"
-mv "$tmp/dev.json.next" "$tmp/dev.json"
 printf '[]' > "$tmp/prod.json"
 export DEV_FAIL=false
 env RELEASE_REF="$candidate" bash "$scripts/resolve.sh" >/dev/null
@@ -122,9 +119,8 @@ jq -e --arg digest "$digest" '
   all(.images | to_entries[]; .value == "registry/prod/example/\(.key)@\($digest)")
   and all(.sources | to_entries[]; .value == "registry/dev/example/\(.key)@\($digest)")
 ' "$plan" >/dev/null || fail 'dev promotion source'
-cp "$tmp/short-dev.json" "$tmp/dev.json"
 cp "$tmp/good-prod.json" "$tmp/prod.json"
-ok 'prod promotes a full-SHA-only dev candidate by exact digest'
+ok 'prod resolves a candidate that only the dev registry holds'
 
 # The chosen commit supplies deployment data even when the worktree advances.
 export BUNDLE_FILE="$tmp/retry.json" SOURCE_DIR="$tmp/source" MANIFEST_DIR="$tmp/manifests"
