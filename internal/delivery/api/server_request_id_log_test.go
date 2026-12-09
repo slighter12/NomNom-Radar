@@ -32,7 +32,7 @@ func TestServer_RejectedRequestIDNeverReachesLifecycleLog(t *testing.T) {
 		Logger: slog.New(slog.NewJSONHandler(&logs, nil)),
 		RouterParams: router.RouterParams{
 			Config:         cfg,
-			AuthMiddleware: apimiddleware.NewAuthMiddleware(mockService.NewMockTokenService(t), cfg),
+			AuthMiddleware: apimiddleware.NewAuthMiddleware(mockService.NewMockTokenService(t)),
 		},
 	})
 	require.NoError(t, err)
