@@ -44,7 +44,7 @@ Clients may send an `X-Request-Id` header. The API server and the geo worker kee
 
 Geo worker `/push` responses have no body. Its logs carry two IDs for each Pub/Sub delivery:
 
-- `request_id` is the chain-wide correlation ID: the message attribute `request_id`, else the event `request_id`, each used only when it passes the format rule above, else the `delivery_id`. The `X-Request-Id` response header returns this ID.
-- `delivery_id` is the ID chosen from the `X-Request-Id` request header as above. It identifies one delivery attempt, changes on every Pub/Sub redelivery, and appears only in logs.
+- `request_id` is the chain-wide correlation ID: the message attribute `request_id`, else the event `request_id`, each used only when it passes the format rule above, else the `delivery_id`. The `X-Request-Id` response header returns this ID. The worker selects it only after the push body and event parse successfully; a push rejected earlier keeps the `delivery_id` as its `request_id`, even when the message attribute is valid.
+- `delivery_id` is the ID chosen from the `X-Request-Id` request header as above. It identifies one delivery attempt and appears only in logs. Pub/Sub sends no such header, so each delivery gets a new UUID; a caller that repeats a valid header repeats the `delivery_id`.
 
 The request lifecycle log and the push handler's processing start, failure, and success logs carry both keys with the same values.

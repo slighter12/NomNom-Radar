@@ -35,7 +35,8 @@ func CorrelationIDFromContext(ctx context.Context) string {
 
 // WithDeliveryID returns a context carrying the log-only transport ID of one
 // message delivery, such as a single Pub/Sub push attempt. Unlike the
-// correlation ID, it changes on every redelivery.
+// correlation ID, it is new for each redelivery unless the caller repeats a
+// valid X-Request-Id header.
 func WithDeliveryID(ctx context.Context, deliveryID string) context.Context {
 	return context.WithValue(ctx, deliveryIDKey, deliveryID)
 }
