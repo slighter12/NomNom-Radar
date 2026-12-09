@@ -332,7 +332,7 @@ func (s *rateLimitTestTokenService) RotateTokens(uuid.UUID, []string) (string, s
 
 func newSessionRateLimitEcho(t *testing.T, cfg *config.Config, tokenSvc service.TokenService) *echo.Echo {
 	t.Helper()
-	authMiddleware := NewAuthMiddleware(tokenSvc, cfg)
+	authMiddleware := NewAuthMiddleware(tokenSvc)
 	limiter, err := NewSessionRateLimiter(cfg, authMiddleware.RefreshTokenSubject)
 	require.NoError(t, err)
 	require.NotNil(t, limiter)

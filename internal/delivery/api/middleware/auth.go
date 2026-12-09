@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"strings"
 
-	"radar/config"
 	"radar/internal/delivery/api/response"
 	"radar/internal/domain/entity"
 	"radar/internal/domain/service"
@@ -45,12 +44,11 @@ func GetRoles(c *echo.Context) (entity.Roles, bool) {
 // AuthMiddleware provides middleware for JWT authentication and authorization.
 type AuthMiddleware struct {
 	tokenSvc service.TokenService
-	cfg      *config.Config
 }
 
 // NewAuthMiddleware is the constructor for AuthMiddleware.
-func NewAuthMiddleware(tokenSvc service.TokenService, cfg *config.Config) *AuthMiddleware {
-	return &AuthMiddleware{tokenSvc: tokenSvc, cfg: cfg}
+func NewAuthMiddleware(tokenSvc service.TokenService) *AuthMiddleware {
+	return &AuthMiddleware{tokenSvc: tokenSvc}
 }
 
 // RefreshTokenSubject returns the user in the request's refresh token, if any.
