@@ -4,7 +4,7 @@ set -euo pipefail
 source "$(dirname "$0")/candidate.sh"
 
 : "${CONTROL_SHA:?}" "${TARGET_ENVIRONMENT:?}" "${REGISTRY:?}" "${PROJECT_ID:?}" "${DEV_REGISTRY:?}" "${DEV_PROJECT_ID:?}" "${RUNNER_TEMP:?}"
-case "$TARGET_ENVIRONMENT" in dev|prod) ;; *) release_error 'invalid environment'; exit 1 ;; esac
+[ "$TARGET_ENVIRONMENT" = prod ] || { release_error 'invalid environment'; exit 1; }
 case "${RUN_MIGRATIONS:-false}" in true|false) ;; *) release_error 'invalid migration choice'; exit 1 ;; esac
 is_sha "$CONTROL_SHA" || { release_error 'invalid control commit'; exit 1; }
 plan_dir="${RUNNER_TEMP}/release-plan"
@@ -16,13 +16,7 @@ list_tags "$REGISTRY" "$PROJECT_ID" > "$tags_dir/destination.json"
 # Only consult dev when the destination cannot provide a target. A retained
 # prod version remains usable after the dev registry has cleaned its images.
 load_dev_tags() {
-  if [ ! -f "$tags_dir/dev.json" ]; then
-    if [ "$REGISTRY" = "$DEV_REGISTRY" ] && [ "$PROJECT_ID" = "$DEV_PROJECT_ID" ]; then
-      cp "$tags_dir/destination.json" "$tags_dir/dev.json"
-    else
-      list_tags "$DEV_REGISTRY" "$DEV_PROJECT_ID" > "$tags_dir/dev.json"
-    fi
-  fi
+  [ -f "$tags_dir/dev.json" ] || list_tags "$DEV_REGISTRY" "$DEV_PROJECT_ID" > "$tags_dir/dev.json"
 }
 
 version=''
@@ -57,10 +51,7 @@ if [ -n "${RETRY_BUNDLE_FILE:-}" ]; then
   done
 else
   if [ -z "${RELEASE_REF:-}" ]; then
-    [ "$TARGET_ENVIRONMENT" = dev ] || { release_error 'prod requires release_ref'; exit 1; }
-    tag_commit=$CONTROL_SHA
-    candidates=$(git rev-list --first-parent --max-count=50 "$CONTROL_SHA")
-    exact=false
+    release_error 'release_ref is required'; exit 1
   elif is_version "$RELEASE_REF"; then
     version=$RELEASE_REF
     tag_commit=$(git rev-parse --verify "refs/tags/${version}^{commit}")
@@ -69,22 +60,19 @@ else
     grep -Eq "^## \\[${version_pattern#v}\\] - [0-9]{4}-[0-9]{2}-[0-9]{2}$" "$tags_dir/changelog" \
       || { release_error 'version requires a matching dated changelog heading'; exit 1; }
     candidates=$tag_commit
-    exact=true
   else
     [[ "$RELEASE_REF" =~ ^[0-9a-f]{7,40}$ ]] \
       || { release_error 'release_ref must be a SHA or vX.Y.Z'; exit 1; }
     tag_commit=$(git rev-parse --verify "${RELEASE_REF}^{commit}")
     candidates=$tag_commit
-    exact=true
   fi
   git merge-base --is-ancestor "$tag_commit" "$CONTROL_SHA" \
     || { release_error 'selected commit is not a main ancestor'; exit 1; }
   release_sha=''
-  # Search retained destination images first, including docs-only ancestors.
-  # Only if there is no complete set do we need the dev repository at all.
+  # Search retained destination images first. Only if there is no complete set
+  # do we need the dev repository at all.
   for location in destination combined; do
     while IFS= read -r candidate; do
-      if [ "$exact" = false ] && ! compatible_history "$candidate" "$tag_commit"; then break; fi
       images='{}' sources='{}' complete=true
       for target in $(target_names); do
         destination=$(candidate_image "$tags_dir/destination.json" "$REGISTRY" "$target" "$candidate")
