@@ -11,4 +11,4 @@ CREATE INDEX idx_addresses_primary_merchant_location_geography_active
 -- +goose Down
 -- SQL in this section is executed when the migration is rolled back.
 
-DROP INDEXX IF EXISTS idx_addresses_primary_merchant_location_geography_active;
+DROP INDEX IF EXISTS idx_addresses_primary_merchant_location_geography_active;
