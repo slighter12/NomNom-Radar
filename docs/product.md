@@ -66,6 +66,6 @@ Future market partnership work may support a flow similar to replacing paper tou
 - Use stable IDs and slugs for public filters.
 - A merchant may have zero or one active hub in the current model.
 - The platform may run deterministic crawlers that write market and event hubs. A crawler makes no model calls. Crawling is a platform operation, not an actor or account type, so hubs stay platform-defined.
-- Every crawled hub record starts as `pending_review`. No crawled record becomes public until a platform operator reviews it.
+- Every crawled hub record starts as `pending_review`. No crawled record becomes public until a platform operator checks and publishes it.
 - Hub pages should reuse merchant search rather than create a parallel backend path.
 - Campaign/pass features should use dedicated resources when implemented; do not add no-op redemption endpoints early.

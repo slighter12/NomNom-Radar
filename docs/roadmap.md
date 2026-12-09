@@ -46,7 +46,7 @@ Near-term product direction after v1 should continue strengthening hubs and mark
 - Better hub seed data and platform operations for maintaining active hubs.
 - Deterministic crawlers that the platform operates and that write market and event hubs automatically.
 
-The crawler direction is decided but not built. Every crawled hub record starts as `pending_review`, and no crawled record becomes public until a platform operator reviews it. Merchants without an account, a claim flow, scraping through a personal account or with cookies, and a manual submission pipeline stay out of scope until a separate decision. The product rules are in [the product brief](product.md#product-rules).
+The crawler direction is decided but not built. Every crawled hub record starts as `pending_review`, and no crawled record becomes public until a platform operator checks and publishes it. Merchant records without an account, a claim flow, crawling through a personal account or with cookies, and a manual submission pipeline stay out of scope until a separate decision. The product rules are in [the product brief](product.md#product-rules).
 
 ### Merchant Operations
 
@@ -75,7 +75,7 @@ Deferred account features:
 
 ### Ops Agent Infrastructure
 
-Agent infrastructure in a separate GCP project, `ops`, is a decided direction; none of it is built yet. The agent will pick up dispatched engineering tasks and repair crawler breakage without holding production authority. `ops` will share no account, credential, or IAM binding with `prod`, and agent changes will reach `main` only as pull requests that pass merge review. [Issue #228](https://github.com/slighter12/NomNom-Radar/issues/228) records the phases and constraints.
+Agent infrastructure is a decided direction; none of it is built yet. It will run in `ops`, which is the current dev GCP project emptied and rebuilt, not a third GCP project. The agent will pick up dispatched engineering tasks and repair crawler breakage without holding production authority. `ops` will share no account, credential, or IAM binding with `prod`, and agent changes will reach `main` only as pull requests that pass merge review. [Issue #228](https://github.com/slighter12/NomNom-Radar/issues/228) records the phases and constraints.
 
 ## Deferred or Likely Unnecessary
 
