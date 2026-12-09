@@ -30,7 +30,7 @@ ${GCP_DEV_REGISTRY}/${IMAGE_NAME}/device-cleanup:${RELEASE_SHORT_SHA}
 `IMAGE_NAME` is the lowercase repository owner and `RELEASE_SHORT_SHA` is the
 first seven characters of the candidate commit. The `release-sha` resource
 label keeps the full SHA; deployment uses the exact digest. Use the unified `Release Cloud Run`
-workflow with its `environment` input. The job deploys between `geoworker` and
+workflow; prod is its only target environment. The job deploys between `geoworker` and
 `radar` with the same `release-sha` label and exact-digest contract.
 
 The release-owned template is
