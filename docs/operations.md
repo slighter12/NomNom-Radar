@@ -75,6 +75,24 @@ The Makefile builds the DSN from `POSTGRES_HOST`, `POSTGRES_PORT`,
 `POSTGRES_SSLMODE`. Pass `PG_URI` to use a complete DSN. Only shared PostgreSQL
 migrations have a local apply target.
 
+### CI migration check
+
+Go CI's `Run checks` job starts the `postgres-master` service from
+`docker-compose.yml`, the same PostGIS image and init scripts local development
+uses. With the pinned Goose and the release search path, it applies the three
+sets in the deployment order below, rolls them back to version 0 in reverse
+order, and applies them again. CI fails when a down section errors or leaves
+objects behind that make the second up fail. This check replaces testing on a
+dev deployment as the pre-release migration gate.
+
+The Supabase pre and post sets run on plain PostGIS because they skip
+Supabase-only roles and helpers when absent, and their down sections are
+intentional no-ops. CI does not reproduce Supabase roles, grants, helpers, or
+connection poolers. CI also runs PostgreSQL 18, which provides `uuidv7()`, so the
+pre and post fallbacks for a database without it never run in CI. Accepted risk:
+Supabase-specific pre and post migrations are first exercised on prod. Check
+them against Supabase behavior before enabling `run_migrations`.
+
 ### Deployment
 
 Migration execution is an explicit release input, `run_migrations`, defaulting
@@ -145,8 +163,8 @@ publication and credential threat model.
 
 Actions owns triggering, permissions, authentication, tool setup, conditions,
 and stage order. A shared local composite action owns digest copying and tag
-publication for prod promotion and version preservation. Dev deployment never
-calls that action. Callers provide an exact image mapping and an explicit JSON
+publication for prod promotion and version preservation. Callers provide an
+exact image mapping and an explicit JSON
 array of tags; deployment supplies only the short SHA, while Version Images adds
 the stable version after creating its Git tag. A plan's version is
 selection metadata, including in historical retry plans, and never authorizes
@@ -193,17 +211,16 @@ Dispatch `Release Cloud Run` from current remote `main`:
 
 | Input | Contract |
 |-------|----------|
-| `environment` | Required: `dev` or `prod`. |
-| `release_ref` | SHA (at least seven characters) or stable `vX.Y.Z`; required for prod unless retrying. Empty for dev selects the newest compatible candidate. |
+| `environment` | Required: `prod`, the only target environment. |
+| `release_ref` | SHA (at least seven characters) or stable `vX.Y.Z`; required unless retrying. |
 | `run_migrations` | Default `false`; explicitly enables all migration phases. |
 | `retry_run_id` | Optional failed release run; mutually exclusive with `release_ref`. |
 
 A supplied SHA must resolve uniquely to an ancestor of current `main`. A version
 Git tag must have its matching dated changelog heading and resolve to images
-for that exact commit. Dev's
-automatic selection examines at most 50 first-parent commits and does not cross
-release-impacting changes. Missing or invalid attestation stops resolution;
-publishing a fresh candidate is preferable to an unbounded search.
+for that exact commit. There is no automatic latest-candidate selection.
+Missing or invalid attestation stops resolution; publish a fresh candidate
+instead of selecting an older one.
 
 The current main commit supplies workflow and helper code (`CONTROL_SHA`). The
 selected candidate supplies deployment templates and migration SQL
@@ -212,12 +229,14 @@ rollback does not restore their historical values. Incompatible old templates
 stop before deployment. Select a new dispatch for every retry; GitHub's rerun
 button is rejected so recovery executes current automation.
 
-Prod eligibility is an operator decision: confirm dev testing and schema
-compatibility before dispatch. Automation does not require dev to currently run
-the candidate and does not maintain a historical dev qualification system.
-Prod first uses retained valid prod images, otherwise copies exact verified dev
-digests without rebuilding. Dev tags need not survive for a retained prod image
-to be used.
+Prod eligibility is an operator decision: confirm the candidate passed Go CI,
+including the migration check, and is compatible with the current schema before
+dispatch. A candidate built before the migration check existed, including an
+older retained image selected for rollback, never ran it; confirm its schema
+compatibility by hand. There is no dev deployment to qualify a candidate first.
+Prod first uses retained valid prod images, otherwise copies exact verified
+digests from the dev registry without rebuilding. Dev registry tags need not
+survive for a retained prod image to be used.
 
 A release performs these stages:
 
@@ -226,9 +245,8 @@ A release performs these stages:
 2. Upload a nonsecret release-plan Actions artifact with the full SHA, digests,
    environment, and migration choice; retain it for 30 days. Never upload
    rendered templates, DSNs, or secret values.
-3. Dev performs no registry mutations, even for legacy full-SHA-only images.
-   For prod, copy missing exact digests, verify destinations, and establish
-   missing short-SHA tags. Deployment never publishes version image tags,
+3. Copy missing exact digests, verify destinations, and establish missing
+   short-SHA tags. Deployment never publishes version image tags,
    including when a version selects content or remains in a retry plan.
 4. If requested, prepare migration tools, read the DSN using the Secret Manager
    action with masked output, and run pre/shared/post. With migrations disabled,
@@ -272,10 +290,11 @@ Images** from main with the intended canonical `vX.Y.Z`. Versions and changelogs
 remain operator-maintained; do not push a Git tag to initiate publication.
 
 A new request fixes the dispatch main SHA. It inspects exact-SHA prod images
-before dev, runs its own checks through reusable Go CI, and builds only missing
-targets. A changelog-only commit requires its own images. All three verified
-images and SHA tags are saved to prod before a lightweight Git tag is created;
-stable image tags follow. This workflow never deploys or runs migrations.
+before the dev registry, runs its own checks through reusable Go CI, and builds
+only missing targets. A changelog-only commit requires its own images. All three
+verified images and SHA tags are saved to prod before a lightweight Git tag is
+created; stable image tags follow. This workflow never deploys or migrates an
+environment database; the reusable CI migration check uses a throwaway container.
 
 Version Images uses the existing `prod` Environment, its approval rules,
 `GCP_RELEASE_SA_KEY`, and registry variables. Request inspection and final
@@ -304,8 +323,7 @@ recover with current automation. Quality checks and builds do not hold this lock
 
 Deployment selecting a version also requires images for its exact tag commit.
 Older tags that previously selected a compatible ancestor must instead be deployed
-by the explicit candidate SHA; automatic historical lookup remains only for
-`dev latest`. Existing full-SHA image tags remain supported.
+by the explicit candidate SHA. Existing full-SHA image tags remain supported.
 
 Success summaries list the version, full Release SHA and all three prod digest
 references, explicitly stating no deployment or migration occurred. Actions status
@@ -323,7 +341,7 @@ a historical workflow may predate the workflow's own guard. Version publication 
 do not remove its reviewers to bypass that approval.
 
 Release, version marking, and operations share the `cloud-run-release`
-concurrency group across environments with `queue: max` and
+concurrency group with `queue: max` and
 `cancel-in-progress: false`. Up to 100 pending requests wait without replacing
 each other; excess requests are cancelled visibly and require a new dispatch.
 Version Images, deployment and operations acquire this group at publication
@@ -339,11 +357,11 @@ writers or cleanup. List-then-add is not atomic. Do not run external tag writers
 concurrently; obtain explicit break-glass authorization when needed. Conflict
 preflight and final verification do not claim to provide registry transactions.
 
-`Cloud Run Operations` separately supports:
+`Cloud Run Operations` targets prod only and separately supports:
 
 - `execute-device-cleanup`
 - `configure-device-cleanup-scheduler`
-- prod-only `sync-cloudflare-origin-secret`
+- `sync-cloudflare-origin-secret`
 
 Operations dispatches are limited to current main. Reruns are permitted while
 main is unchanged; otherwise dispatch anew after reviewing configuration. The
@@ -358,11 +376,11 @@ The current phase uses separate role-specific JSON keys:
 | Role | GitHub secret | Scope |
 |------|---------------|-------|
 | Candidate publisher | `GCP_CANDIDATE_SA_KEY` repository secret | Publish/read dev candidate images; no deploy, migration, operations, or Cloudflare authority. |
-| Release deployer | `GCP_RELEASE_SA_KEY` in each Environment | Read candidates, deploy all resources, and migrate the target; prod also reads dev and writes its own registry. |
-| Operations operator | `GCP_OPERATIONS_SA_KEY` in each Environment | Execute cleanup and manage its scheduler; no image, deployment, or migration authority. |
+| Release deployer | `GCP_RELEASE_SA_KEY` in the prod Environment | Read dev-registry candidates, write the prod registry, deploy all resources, and migrate prod. |
+| Operations operator | `GCP_OPERATIONS_SA_KEY` in the prod Environment | Execute cleanup and manage its scheduler; no image, deployment, or migration authority. |
 
 Candidate variables are `GCP_DEV_PROJECT_ID`, `GCP_DEV_REGISTRY`, and
-`GCP_DEV_REGION`. Each Environment provides `GCP_PROJECT_ID`,
+`GCP_DEV_REGION`. The prod Environment provides `GCP_PROJECT_ID`,
 `GCP_PROJECT_NUMBER`, `GCP_REGION`,
 `GCP_REGISTRY`, `GCP_SA_EMAIL`, `GCP_SCHEDULER_SA_EMAIL`,
 `GOOGLEOAUTH_CLIENTID`, `HTTP_ALLOWEDHOST`, and
@@ -439,8 +457,10 @@ required. OIDC and Workload Identity Federation remain deferred.
 - [ ] Confirm failures before Git tag creation leave the version available for
   a new request; interrupt after creation and retry using existing SHA images.
 - [ ] Verify all three SHA/version image tags and the summary, repeat without tag
-  writes, and exercise competing requests. No deployment or migration occurs.
-- [ ] Confirm retained prod content remains deployable when dev is unavailable.
+  writes, and exercise competing requests. No deployment or environment
+  database migration occurs.
+- [ ] Confirm retained prod content remains deployable when the dev registry is
+  unavailable.
   Do not delete images or change access to simulate cleanup without authorization.
 
 Local tests cannot prove live IAM, review gates, attestation claims or cleanup.
@@ -452,9 +472,9 @@ GitHub serialization; list-then-add is not an atomic registry transaction.
 The workflow files alone do not make the system production-ready. Complete and
 record this rollout before declaring readiness:
 
-- [ ] Dev dispatches are restricted to current `main`; each Environment
-  contains the correct non-overlapping secrets and variables, including the
-  numeric `GCP_PROJECT_NUMBER` required by the Cloud Run Job manifest.
+- [ ] Dispatches are restricted to current `main`; the prod Environment
+  contains the correct secrets and variables, including the numeric
+  `GCP_PROJECT_NUMBER` required by the Cloud Run Job manifest.
 - [ ] The prod Environment retains the single-maintainer confirmation pause,
   and the operator verifies the dispatch SHA against current remote main.
 - [ ] Candidate, release, operations, runtime, and scheduler identities exist
@@ -467,10 +487,6 @@ record this rollout before declaring readiness:
   versions indefinitely, revisit this.
 - [ ] Required Google APIs are enabled and all three resources implement the
   `release-sha` label contract.
-- [ ] Dev latest after a documentation-only commit selects the
-  newest compatible ancestor without rebuilding; a release-impacting commit
-  without a complete candidate fails closed and is recovered by publishing a
-  new candidate.
 - [ ] Explicit SHA, old full-SHA tags, version tags, retained-prod recovery,
   and failed-run artifact retry resolve the intended attested digests.
 - [ ] Disabled migrations skip tool setup, secret retrieval, and DB access;
@@ -483,9 +499,9 @@ record this rollout before declaring readiness:
   the origin secret is absent from repository content and logs.
 - [ ] `device-cleanup-daily` uses the approved schedule and the separate
   scheduler caller can invoke only the cleanup job.
-- [ ] Acceptance covers candidate publication, dev release, same-SHA partial
-  retry, exact prod promotion, migration failure, scheduler execution, and
-  Cloudflare synchronization.
+- [ ] Acceptance covers candidate publication, same-SHA partial retry, exact
+  prod promotion, migration failure, scheduler execution, and Cloudflare
+  synchronization.
 
 Until GitHub/GCP configuration and live acceptance are complete, release
 readiness remains unverified.

@@ -7,7 +7,7 @@ image_base() { printf '%s/%s/%s' "$1" "$(printf '%s' "${OWNER:?}" | tr '[:upper:
 is_sha() { [[ "$1" =~ ^[0-9a-f]{40}$ ]]; }
 is_version() { [[ "$1" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; }
 
-# Both push detection and docs-only candidate selection use this one list.
+# Push detection and retry compatibility use this one list.
 impact_changed() {
   local status=0
   git diff --quiet "$1" "$2" -- Dockerfile .dockerignore Makefile go.mod go.sum \
