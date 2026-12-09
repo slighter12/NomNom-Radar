@@ -88,9 +88,10 @@ dev deployment as the pre-release migration gate.
 The Supabase pre and post sets run on plain PostGIS because they skip
 Supabase-only roles and helpers when absent, and their down sections are
 intentional no-ops. CI does not reproduce Supabase roles, grants, helpers, or
-connection poolers. Accepted risk: Supabase-specific pre and post migrations
-are first exercised on prod. Review them against Supabase behavior before
-enabling `run_migrations`.
+connection poolers. CI also runs PostgreSQL 18, which provides `uuidv7()`, so the
+pre and post fallbacks for a database without it never run in CI. Accepted risk:
+Supabase-specific pre and post migrations are first exercised on prod. Check
+them against Supabase behavior before enabling `run_migrations`.
 
 ### Deployment
 
@@ -162,7 +163,8 @@ publication and credential threat model.
 
 Actions owns triggering, permissions, authentication, tool setup, conditions,
 and stage order. A shared local composite action owns digest copying and tag
-publication for prod promotion and version preservation. Callers provide an exact image mapping and an explicit JSON
+publication for prod promotion and version preservation. Callers provide an
+exact image mapping and an explicit JSON
 array of tags; deployment supplies only the short SHA, while Version Images adds
 the stable version after creating its Git tag. A plan's version is
 selection metadata, including in historical retry plans, and never authorizes
@@ -286,10 +288,11 @@ Images** from main with the intended canonical `vX.Y.Z`. Versions and changelogs
 remain operator-maintained; do not push a Git tag to initiate publication.
 
 A new request fixes the dispatch main SHA. It inspects exact-SHA prod images
-before the dev registry, runs its own checks through reusable Go CI, and builds only missing
-targets. A changelog-only commit requires its own images. All three verified
-images and SHA tags are saved to prod before a lightweight Git tag is created;
-stable image tags follow. This workflow never deploys or runs migrations.
+before the dev registry, runs its own checks through reusable Go CI, and builds
+only missing targets. A changelog-only commit requires its own images. All three
+verified images and SHA tags are saved to prod before a lightweight Git tag is
+created; stable image tags follow. This workflow never deploys or migrates an
+environment database; the reusable CI migration check uses a throwaway container.
 
 Version Images uses the existing `prod` Environment, its approval rules,
 `GCP_RELEASE_SA_KEY`, and registry variables. Request inspection and final
@@ -452,8 +455,10 @@ required. OIDC and Workload Identity Federation remain deferred.
 - [ ] Confirm failures before Git tag creation leave the version available for
   a new request; interrupt after creation and retry using existing SHA images.
 - [ ] Verify all three SHA/version image tags and the summary, repeat without tag
-  writes, and exercise competing requests. No deployment or migration occurs.
-- [ ] Confirm retained prod content remains deployable when the dev registry is unavailable.
+  writes, and exercise competing requests. No deployment or environment
+  database migration occurs.
+- [ ] Confirm retained prod content remains deployable when the dev registry is
+  unavailable.
   Do not delete images or change access to simulate cleanup without authorization.
 
 Local tests cannot prove live IAM, review gates, attestation claims or cleanup.
@@ -492,8 +497,9 @@ record this rollout before declaring readiness:
   the origin secret is absent from repository content and logs.
 - [ ] `device-cleanup-daily` uses the approved schedule and the separate
   scheduler caller can invoke only the cleanup job.
-- [ ] Acceptance covers candidate publication, same-SHA partial retry, exact prod promotion, migration failure, scheduler execution, and
-  Cloudflare synchronization.
+- [ ] Acceptance covers candidate publication, same-SHA partial retry, exact
+  prod promotion, migration failure, scheduler execution, and Cloudflare
+  synchronization.
 
 Until GitHub/GCP configuration and live acceptance are complete, release
 readiness remains unverified.

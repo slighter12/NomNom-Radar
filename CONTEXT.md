@@ -32,10 +32,10 @@ Run resource under one name.
 _Avoid_: service (a target may be a Cloud Run Job), component, unit
 
 **Target environment**:
-The cloud environment a release or operation deploys to. `prod` is the only
-one; local development runs on Docker Compose and is not a target environment.
-Always name it in full, including in variables. A bare `target` never means an
-environment.
+The cloud environment a release deploys to and an operation acts on. `prod` is
+the only one; local development runs on Docker Compose and is not a target
+environment. Always name it in full, including in variables. A bare `target`
+never means an environment.
 _Avoid_: env, stage, deployment target
 
 **Candidate**:
