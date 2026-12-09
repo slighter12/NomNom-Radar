@@ -10,6 +10,7 @@ type contextKey string
 const (
 	correlationIDKey contextKey = "correlation_id"
 	loggerKey        contextKey = "logger"
+	deliveryIDKey    contextKey = "delivery_id"
 
 	// HeaderXRequestID is the HTTP header used to carry the correlation ID.
 	HeaderXRequestID = "X-Request-Id"
@@ -26,6 +27,23 @@ func WithCorrelationID(ctx context.Context, correlationID string) context.Contex
 // CorrelationIDFromContext extracts the request correlation ID from context.
 func CorrelationIDFromContext(ctx context.Context) string {
 	if id, ok := ctx.Value(correlationIDKey).(string); ok {
+		return id
+	}
+
+	return ""
+}
+
+// WithDeliveryID returns a context carrying the log-only transport ID of one
+// message delivery, such as a single Pub/Sub push attempt. Unlike the
+// correlation ID, it is new for each redelivery unless the caller repeats a
+// valid X-Request-Id header.
+func WithDeliveryID(ctx context.Context, deliveryID string) context.Context {
+	return context.WithValue(ctx, deliveryIDKey, deliveryID)
+}
+
+// DeliveryIDFromContext extracts the delivery ID from context.
+func DeliveryIDFromContext(ctx context.Context) string {
+	if id, ok := ctx.Value(deliveryIDKey).(string); ok {
 		return id
 	}
 

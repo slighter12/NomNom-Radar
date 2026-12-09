@@ -51,6 +51,7 @@ func TestServer_RejectedRequestIDNeverReachesLifecycleLog(t *testing.T) {
 	require.NoError(t, json.Unmarshal(logs.Bytes(), &record), logs.String())
 	assert.InDelta(t, http.StatusUnauthorized, record["status"], 0)
 	assert.Equal(t, chosenID, record["request_id"])
+	assert.NotContains(t, record, "delivery_id", "API lifecycle logs carry no worker delivery ID")
 	requestLog, ok := record["request"].(map[string]any)
 	require.True(t, ok)
 	headersLog, ok := requestLog["headers"].(map[string]any)

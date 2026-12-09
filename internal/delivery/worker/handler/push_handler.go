@@ -97,6 +97,14 @@ func NewPushHandler(params PushHandlerParams) *PushHandler {
 func (h *PushHandler) HandlePush(c *echo.Context) error {
 	ctx := c.Request().Context()
 
+	// The transport ID chosen by RequestIDMiddleware identifies this delivery attempt.
+	deliveryID := observability.CorrelationIDFromContext(ctx)
+	if deliveryID == "" {
+		deliveryID = uuid.New().String()
+	}
+	ctx = observability.WithDeliveryID(ctx, deliveryID)
+	c.SetRequest(c.Request().WithContext(ctx))
+
 	// Parse Pub/Sub message
 	var pushMsg PubSubMessage
 	if err := c.Bind(&pushMsg); err != nil {
@@ -122,15 +130,18 @@ func (h *PushHandler) HandlePush(c *echo.Context) error {
 	}
 
 	// Extract request ID for distributed tracing
-	// Priority: message attributes > event field > existing context
-	requestID := h.extractRequestID(ctx, &pushMsg, &event)
+	// Priority: message attributes > event field > delivery ID
+	requestID := h.extractRequestID(&pushMsg, &event, deliveryID)
 
-	// Create request-scoped logger with requestID
-	reqLogger := h.logger.With(slog.String("request_id", requestID))
+	// Create request-scoped logger with both IDs
+	reqLogger := h.logger.With(slog.String("request_id", requestID), slog.String("delivery_id", deliveryID))
 
-	// Update context with requestID and logger
+	// Expose the chain-wide request ID to processing, the lifecycle log, error
+	// envelopes, and the response header.
 	ctx = observability.WithCorrelationID(ctx, requestID)
 	ctx = observability.WithLogger(ctx, reqLogger)
+	c.SetRequest(c.Request().WithContext(ctx))
+	c.Response().Header().Set(observability.HeaderXRequestID, requestID)
 
 	reqLogger.Info("[Worker] Processing notification event",
 		slog.String("notification_id", event.NotificationID),
@@ -161,9 +172,9 @@ func (h *PushHandler) HandlePush(c *echo.Context) error {
 	return c.NoContent(http.StatusOK)
 }
 
-// extractRequestID extracts request ID from message attributes, event, or generates a new one.
+// extractRequestID extracts request ID from message attributes or event, or falls back to the delivery ID.
 // Message and event IDs are used only when they pass the shared request ID format rule.
-func (h *PushHandler) extractRequestID(ctx context.Context, pushMsg *PubSubMessage, event *service.NotificationEvent) string {
+func (h *PushHandler) extractRequestID(pushMsg *PubSubMessage, event *service.NotificationEvent, deliveryID string) string {
 	// 1. Try message attribute request_id (from Pub/Sub)
 	if requestID := pushMsg.Message.Attributes["request_id"]; observability.IsAcceptableRequestID(requestID) {
 		return requestID
@@ -174,13 +185,8 @@ func (h *PushHandler) extractRequestID(ctx context.Context, pushMsg *PubSubMessa
 		return event.RequestID
 	}
 
-	// 3. Try existing context (from RequestIDMiddleware via X-Request-Id header)
-	if requestID := observability.CorrelationIDFromContext(ctx); requestID != "" {
-		return requestID
-	}
-
-	// 4. Generate new UUID as fallback
-	return uuid.New().String()
+	// 3. Fall back to the transport ID of this delivery
+	return deliveryID
 }
 
 // processNotification processes a notification event
