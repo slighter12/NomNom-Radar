@@ -231,7 +231,9 @@ button is rejected so recovery executes current automation.
 
 Prod eligibility is an operator decision: confirm the candidate passed Go CI,
 including the migration check, and is compatible with the current schema before
-dispatch. There is no dev deployment to qualify a candidate first.
+dispatch. A candidate built before the migration check existed, including an
+older retained image selected for rollback, never ran it; confirm its schema
+compatibility by hand. There is no dev deployment to qualify a candidate first.
 Prod first uses retained valid prod images, otherwise copies exact verified
 digests from the dev registry without rebuilding. Dev registry tags need not
 survive for a retained prod image to be used.
