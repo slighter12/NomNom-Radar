@@ -65,7 +65,7 @@ func newContractServer(t *testing.T, cfg *config.Config) *apiServer {
 		Logger: logger,
 		RouterParams: router.RouterParams{
 			Config:         cfg,
-			AuthMiddleware: apimiddleware.NewAuthMiddleware(contractTokenService{}, cfg),
+			AuthMiddleware: apimiddleware.NewAuthMiddleware(contractTokenService{}),
 			UserHandler: handler.NewUserHandler(handler.UserHandlerParams{
 				UserUC: contractUserUsecase{}, Logger: logger,
 			}),
