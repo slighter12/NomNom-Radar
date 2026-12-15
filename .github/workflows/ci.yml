@@ -95,6 +95,39 @@ jobs:
       - name: Run tests
         run: go test -race ./...
 
+      # Exercise every migration set up, down, and up again on the same PostGIS
+      # service local development uses. This is the only pre-release run of the
+      # migrations: prod is the only cloud target environment.
+      - name: Check migrations up, down, and up
+        env:
+          PG_URI: postgres://user:password@127.0.0.1:5432/auth_db?sslmode=disable
+          PGOPTIONS: -c search_path=public,extensions
+        run: |
+          set -euo pipefail
+          make db-postgres-install-goose
+          goose="$(go env GOPATH)/bin/goose"
+          test -x "${goose}"
+          docker compose up --detach postgres-master
+          # The image's init phase serves only the local socket; wait for TCP.
+          for attempt in $(seq 1 60); do
+            if docker compose exec -T postgres-master pg_isready -h 127.0.0.1 -U user -d auth_db >/dev/null 2>&1; then
+              break
+            fi
+            test "${attempt}" -lt 60 || { echo '::error::PostGIS did not become ready.'; exit 1; }
+            sleep 2
+          done
+          migrate() { "${goose}" -table "$1" -dir "database/migration/$2" postgres "${PG_URI}" "${@:3}"; }
+          up_all() {
+            migrate goose_supabase_pre_version supabase/pre up
+            migrate goose_db_version postgres up
+            migrate goose_supabase_post_version supabase/post up
+          }
+          up_all
+          migrate goose_supabase_post_version supabase/post down-to 0
+          migrate goose_db_version postgres down-to 0
+          migrate goose_supabase_pre_version supabase/pre down-to 0
+          up_all
+
       - name: Scan dependencies
         uses: golang/govulncheck-action@032d45514ae346b1db93c04b0c90b841c370344f # v1; scanner tracks latest
         with:

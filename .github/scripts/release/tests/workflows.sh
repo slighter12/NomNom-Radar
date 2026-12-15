@@ -40,9 +40,11 @@ jq -e '
 jq -e '
   .jobs.release.environment == "${{ inputs.environment }}"
   and all(.jobs.release.steps[] | select(.uses == "./.github/actions/publish-images");
-    .if == "inputs.environment == '\''prod'\''" and .with.tags == "${{ steps.candidate.outputs.sha_tags }}")
-' "$json/release-cloud-run.json" >/dev/null || { echo 'Only prod deployment may promote, without version publication' >&2; exit 1; }
+    .if == null and .with.tags == "${{ steps.candidate.outputs.sha_tags }}")
+' "$json/release-cloud-run.json" >/dev/null || { echo 'Deployment must promote without version publication' >&2; exit 1; }
 for name in release-cloud-run cloud-run-operations; do
+  jq -e '.on.workflow_dispatch.inputs.environment.options == ["prod"]' "$json/$name.json" >/dev/null \
+    || { echo 'Prod is the only target environment' >&2; exit 1; }
   jq -e '. as $workflow | all(.jobs[]; (.concurrency // $workflow.concurrency) == {group:"cloud-run-release",queue:"max","cancel-in-progress":false})' "$json/$name.json" >/dev/null \
     || { echo 'Shared serialization must queue requests without replacing pending work' >&2; exit 1; }
 done
