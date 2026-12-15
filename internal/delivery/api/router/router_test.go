@@ -651,7 +651,7 @@ func newRouterTestEchoWithConfigAndUserUsecase(cfg *config.Config, userUC usecas
 	e.IPExtractor = apimiddleware.NewClientIPExtractor(cfg)
 	e.Validator = apivalidator.New()
 	e.Use(apimiddleware.CaptureRequestBodyForErrorLog)
-	authMiddleware := apimiddleware.NewAuthMiddleware(tokenSvc, cfg)
+	authMiddleware := apimiddleware.NewAuthMiddleware(tokenSvc)
 	r := NewRouter(RouterParams{
 		UserHandler: handler.NewUserHandler(handler.UserHandlerParams{
 			UserUC:    userUC,
