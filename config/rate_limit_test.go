@@ -77,6 +77,7 @@ func TestApplyDefaults_SessionRateLimit(t *testing.T) {
 func TestApplyDefaults_RateLimitPreservesDisabledValue(t *testing.T) {
 	enabled := false
 	cfg := &Config{}
+	cfg.Env.Stage = "local"
 	cfg.HTTP.RateLimit = &RateLimitConfig{Enabled: &enabled}
 
 	ApplyDefaults(cfg)
@@ -92,6 +93,7 @@ func TestApplyDefaults_RateLimitPreservesDisabledValue(t *testing.T) {
 func TestApplyDefaults_APIRateLimitPreservesDisabledValue(t *testing.T) {
 	enabled := false
 	cfg := &Config{}
+	cfg.Env.Stage = "local"
 	cfg.HTTP.APIRateLimit = &RateLimitConfig{Enabled: &enabled}
 
 	ApplyDefaults(cfg)
