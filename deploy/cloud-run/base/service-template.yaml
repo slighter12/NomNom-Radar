@@ -66,6 +66,9 @@ spec:
               value: "false"
             - name: ENV_LOG_LEVEL
               value: "info"
+            # Rendered from the release target: develop or production.
+            - name: ENV_STAGE
+              value: ENV_STAGE_PLACEHOLDER
 
             # ========== Postgres Configuration ==========
             # Preset for transaction pooler (Supabase/pgBouncer)

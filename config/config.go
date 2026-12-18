@@ -42,7 +42,7 @@ const (
 
 type Config struct {
 	Env struct {
-		Env         string `json:"env" yaml:"env"`
+		Stage       string `json:"stage" yaml:"stage"`
 		ServiceName string `json:"serviceName" yaml:"serviceName"`
 		Debug       bool   `json:"debug" yaml:"debug"`
 		Log         Log    `json:"log" yaml:"log"`

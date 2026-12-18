@@ -30,6 +30,8 @@ spec:
                   value: "false"
                 - name: ENV_LOG_LEVEL
                   value: info
+                - name: ENV_STAGE
+                  value: ENV_STAGE_PLACEHOLDER
                 - name: POSTGRES_PRESET
                   value: supabase_transaction
                 - name: POSTGRES_SSLMODE
