@@ -62,7 +62,11 @@ jobs:
         id: go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version-file: go.mod
+          # Follow the latest 1.27 patch like the Dockerfile builder, so tests
+          # and govulncheck use the toolchain that builds the images. go.mod
+          # keeps the minimum version; Dependabot cannot bump its go directive.
+          go-version: "1.27"
+          check-latest: true
           cache: false
 
       # setup-go's built-in cache has no restore-keys, so every dependency bump
@@ -100,9 +104,9 @@ jobs:
         with:
           repo-checkout: false
           go-package: ./...
-          go-version-file: go.mod
-          go-version-input: ''
-          check-latest: false
+          # Keep in step with the Set up Go step above.
+          go-version-input: "1.27"
+          check-latest: true
           # Reuse the module cache above; the action's own restore collides with it.
           cache: false
 
