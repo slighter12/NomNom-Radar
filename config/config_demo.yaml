@@ -1,5 +1,5 @@
 env:
-  env: local
+  stage: local
   serviceName: radar
   debug: false
   log:

@@ -10,7 +10,8 @@
   "HTTP_RATELIMIT_EXPIRESIN_PLACEHOLDER": strenv(RATE_LIMIT_EXPIRES_IN),
   "GOOGLEOAUTH_CLIENTID_PLACEHOLDER": strenv(GOOGLE_OAUTH_CLIENT_ID),
   "RELEASE_SHA_PLACEHOLDER": strenv(RELEASE_SHA),
-  "HTTP_CLOUDFLARESECRET_PLACEHOLDER": strenv(CLOUDFLARE_ORIGIN_SECRET)
+  "HTTP_CLOUDFLARESECRET_PLACEHOLDER": strenv(CLOUDFLARE_ORIGIN_SECRET),
+  "ENV_STAGE_PLACEHOLDER": strenv(RUNTIME_ENV_STAGE)
 } as $values |
 # Reject multiline deployment values without displaying the input.
 ($values | to_entries | map(select(.value | test("[\r\n]"))) | length == 0) as $valid |

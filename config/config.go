@@ -1,6 +1,7 @@
 package config
 
 import (
+	"errors"
 	"fmt"
 	"math"
 	"os"
@@ -9,6 +10,8 @@ import (
 	"strings"
 	"time"
 	"unicode"
+
+	"radar/internal/domain/constants"
 
 	"github.com/go-viper/mapstructure/v2"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -42,7 +45,7 @@ const (
 
 type Config struct {
 	Env struct {
-		Env         string `json:"env" yaml:"env"`
+		Stage       string `json:"stage" yaml:"stage"`
 		ServiceName string `json:"serviceName" yaml:"serviceName"`
 		Debug       bool   `json:"debug" yaml:"debug"`
 		Log         Log    `json:"log" yaml:"log"`
@@ -438,7 +441,21 @@ func (cfg *Config) Validate() error {
 		}
 	}
 
-	return nil
+	return validateStage(cfg.Env.Stage)
+}
+
+// validateStage rejects a missing or unknown runtime stage, so an unmigrated
+// env.env setting fails at startup instead of falling through to later checks.
+func validateStage(stage string) error {
+	switch stage {
+	case constants.EnvLocal, constants.EnvDevelop, constants.EnvProduction:
+		return nil
+	case "":
+		return errors.New("env.stage must be set (ENV_STAGE); it replaces env.env")
+	default:
+		return fmt.Errorf("env.stage must be one of %s, %s, %s; got %q",
+			constants.EnvLocal, constants.EnvDevelop, constants.EnvProduction, stage)
+	}
 }
 
 func applyHTTPDefaults(cfg *Config) {

@@ -517,6 +517,12 @@ Important runtime areas include `postgres`, `secretKey`, `googleOAuth.clientId`,
 Prefer environment overrides and Secret Manager for deployed secrets. Do not
 commit local credentials.
 
+`env.stage` (`ENV_STAGE`) must be `local`, `develop`, or `production`; startup
+fails otherwise, including for an unmigrated `env.env` key. Releases render it
+from the target (`dev` -> `develop`, `prod` -> `production`) and every service
+logs it as `Runtime environment loaded`. A manually applied manifest must
+replace `ENV_STAGE_PLACEHOLDER` itself.
+
 ## Operational Checks
 
 Before notification/device-health changes, confirm Firebase, Pub/Sub, PMTiles,

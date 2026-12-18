@@ -34,6 +34,10 @@ func New(params Params) (*slog.Logger, error) {
 		logger = slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: level}))
 	}
 
+	// Every service builds its logger once at startup; record the stage so a
+	// deployment can be checked from its first log line.
+	logger.Info("Runtime environment loaded", slog.String("stage", params.Config.Env.Stage))
+
 	return logger, nil
 }
 
