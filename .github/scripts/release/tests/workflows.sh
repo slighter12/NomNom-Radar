@@ -11,8 +11,9 @@ jq -e '
   .on.push.branches == ["main"] and .on.push.tags == null
   and .on.pull_request.branches == ["main"] and (.on | has("workflow_call"))
   and .jobs["version-signal"] == null
-  and .jobs.checks.permissions == {contents:"read"}
-  and .jobs["candidate-changes"].needs == "checks"
+  and .jobs.test.permissions == {contents:"read"}
+  and .jobs.lint.permissions == {contents:"read"}
+  and .jobs["candidate-changes"].needs == ["test","lint"]
   and .jobs["publish-candidate"].needs == "candidate-changes"
   and .jobs["publish-candidate"].concurrency.queue == "max"
 ' "$json/ci.json" >/dev/null || { echo 'CI must share checks/build with version requests and serialize candidates' >&2; exit 1; }

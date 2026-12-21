@@ -71,7 +71,7 @@ func shouldUseNoopNotificationService(cfg *config.Config) bool {
 	if cfg == nil || cfg.Firebase == nil {
 		return false
 	}
-	if cfg.Env.Env != constants.EnvLocal {
+	if cfg.Env.Stage != constants.EnvLocal {
 		return false
 	}
 

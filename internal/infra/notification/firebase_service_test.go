@@ -10,7 +10,7 @@ import (
 
 func TestNewFirebaseService_WithLocalDemoConfig_UsesNoopService(t *testing.T) {
 	cfg := &config.Config{}
-	cfg.Env.Env = "local"
+	cfg.Env.Stage = "local"
 	cfg.Firebase = &config.FirebaseConfig{
 		ProjectID:       "demo-project-id",
 		CredentialsPath: "/path/to/demo-firebase-service-account.json",
@@ -47,7 +47,7 @@ func TestNewFirebaseService_WithLocalDemoConfig_UsesNoopService(t *testing.T) {
 
 func TestNewFirebaseService_WithLocalRealConfig_RequiresCredentialsFile(t *testing.T) {
 	cfg := &config.Config{}
-	cfg.Env.Env = "local"
+	cfg.Env.Stage = "local"
 	cfg.Firebase = &config.FirebaseConfig{
 		ProjectID:       "real-project",
 		CredentialsPath: "/path/to/missing-real-firebase-service-account.json",

@@ -137,7 +137,7 @@ sh "$scripts/render-yaml.sh"
 yq -o=json '.' "$MANIFEST_DIR/radar.yaml" | jq -e --arg client "$GOOGLE_OAUTH_CLIENT_ID" '
   (.spec.template.spec.containers[0].env | map({key:.name,value:.value}) | from_entries) as $env
   | $env.HTTP_RATELIMIT_ENABLED == "false" and $env.HTTP_RATELIMIT_RATE == "007"
-    and $env.GOOGLEOAUTH_CLIENTID == $client
+    and $env.GOOGLEOAUTH_CLIENTID == $client and $env.ENV_STAGE == "production"
     and .spec.traffic == [{latestRevision:true,percent:100}]
 ' >/dev/null || fail 'rendered strings or traffic'
 ok 'selected-version manifests render all targets with exact quoted strings and traffic'

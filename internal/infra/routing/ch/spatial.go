@@ -51,8 +51,9 @@ func (g *GridIndex) Build(vertices []loader.Vertex) {
 	}
 
 	// Find bounding box
-	g.minLat, g.maxLat = vertices[0].Lat, vertices[0].Lat
-	g.minLng, g.maxLng = vertices[0].Lng, vertices[0].Lng
+	first := vertices[0] //nolint:gosec // G602 false positive: the length check above returns on empty input.
+	g.minLat, g.maxLat = first.Lat, first.Lat
+	g.minLng, g.maxLng = first.Lng, first.Lng
 
 	for _, vertex := range vertices {
 		if vertex.Lat < g.minLat {

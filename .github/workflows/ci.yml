@@ -35,8 +35,8 @@ env:
   TARGETS_FILE: .github/scripts/release/targets.json
 
 jobs:
-  checks:
-    name: Run checks
+  test:
+    name: Run tests
     permissions:
       contents: read
     runs-on: ubuntu-latest
@@ -51,7 +51,7 @@ jobs:
       # Tests also use host kubectl and fake CLIs. Reuse the action's exact yq
       # binary so local and action rendering exercise the same expressions.
       - name: Provide yq for release helper checks
-        uses: mikefarah/yq@f2944b823f84906a127dbd29e4c2a3e60c4e550e # v4.53.6; upstream image pinned by digest
+        uses: mikefarah/yq@c445872bc57a912fb752f753abb620fd249f8f09 # v4.53.6; upstream image pinned by digest
         with:
           cmd: mkdir -p .release-tools && cp /usr/bin/yq .release-tools/yq
 
@@ -62,7 +62,11 @@ jobs:
         id: go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version-file: go.mod
+          # Follow the latest 1.27 patch like the Dockerfile builder, so tests
+          # and govulncheck use the toolchain that builds the images. go.mod
+          # keeps the minimum version; Dependabot cannot bump its go directive.
+          go-version: "1.27"
+          check-latest: true
           cache: false
 
       # setup-go's built-in cache has no restore-keys, so every dependency bump
@@ -78,19 +82,6 @@ jobs:
           key: go-${{ runner.os }}-${{ runner.arch }}-${{ steps.go.outputs.go-version }}-${{ hashFiles('go.sum') }}
           restore-keys: |
             go-${{ runner.os }}-${{ runner.arch }}-${{ steps.go.outputs.go-version }}-
-
-      - name: Run linter
-        uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
-        with:
-          version: ${{ env.GOLANGCI_LINT_VERSION }}
-          args: --config=./.golangci.yaml
-
-      - name: Validate workflow syntax
-        # GitHub supports queue since May 2026; actionlint's schema lags behind.
-        # release/tests/workflows.sh validates this key and required serialization.
-        run: >-
-          go run github.com/rhysd/actionlint/cmd/actionlint@latest -shellcheck=
-          -ignore '^unexpected key "queue" for "concurrency" section\.'
 
       - name: Run tests
         run: go test -race ./...
@@ -128,18 +119,7 @@ jobs:
           migrate goose_supabase_pre_version supabase/pre down-to 0
           up_all
 
-      - name: Scan dependencies
-        uses: golang/govulncheck-action@032d45514ae346b1db93c04b0c90b841c370344f # v1; scanner tracks latest
-        with:
-          repo-checkout: false
-          go-package: ./...
-          go-version-file: go.mod
-          go-version-input: ''
-          check-latest: false
-          # Reuse the module cache above; the action's own restore collides with it.
-          cache: false
-
-      # Save after failed checks too: compiled packages stay valid either way.
+      # Save after failed tests too: compiled packages stay valid either way.
       - name: Save Go caches
         if: >-
           !cancelled() && github.event_name == 'push'
@@ -151,6 +131,62 @@ jobs:
             ~/go/pkg/mod
           key: ${{ steps.go-cache.outputs.cache-primary-key }}
 
+  # Static analysis runs beside tests to shorten the critical path. It only
+  # restores the Go caches; the test job remains their single writer.
+  lint:
+    name: Run linters and scans
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ inputs.release_sha || github.sha }}
+
+      - name: Set up Go
+        id: go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      - name: Restore Go caches
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+          key: go-${{ runner.os }}-${{ runner.arch }}-${{ steps.go.outputs.go-version }}-${{ hashFiles('go.sum') }}
+          restore-keys: |
+            go-${{ runner.os }}-${{ runner.arch }}-${{ steps.go.outputs.go-version }}-
+
+      - name: Run linter
+        uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
+        with:
+          version: ${{ env.GOLANGCI_LINT_VERSION }}
+          args: --config=./.golangci.yaml
+
+      - name: Validate workflow syntax
+        # GitHub supports queue since May 2026; actionlint's schema lags behind.
+        # release/tests/workflows.sh validates this key and required serialization.
+        run: >-
+          go run github.com/rhysd/actionlint/cmd/actionlint@latest -shellcheck=
+          -ignore '^unexpected key "queue" for "concurrency" section\.'
+
+      - name: Scan dependencies
+        uses: golang/govulncheck-action@032d45514ae346b1db93c04b0c90b841c370344f # v1; scanner tracks latest
+        with:
+          repo-checkout: false
+          go-package: ./...
+          # Keep in step with the Set up Go step above.
+          go-version-input: "1.27"
+          check-latest: true
+          # Reuse the module cache above; the action's own restore collides with it.
+          cache: false
+
   candidate-changes:
     name: Detect candidate changes
     permissions:
@@ -158,7 +194,9 @@ jobs:
     if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.release_sha != '')
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    needs: checks
+    needs:
+      - test
+      - lint
     outputs:
       candidate: ${{ steps.changes.outputs.candidate }}
       targets: ${{ steps.changes.outputs.targets }}
@@ -290,8 +328,8 @@ jobs:
           provenance: false
           sbom: false
           outputs: type=image,name=${{ steps.candidate.outputs.image_name }},push-by-digest=true,name-canonical=true,push=true
-          cache-from: type=gha,scope=${{ matrix.target }}
-          cache-to: type=gha,mode=max,scope=${{ matrix.target }}
+          # No GHA layer cache: main pushes are often over a week apart, so the
+          # cache had usually expired while exporting it cost minutes per target.
 
       - name: Attest candidate image digest
         if: steps.candidate.outputs.existing == ''

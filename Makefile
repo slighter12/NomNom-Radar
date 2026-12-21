@@ -20,6 +20,7 @@ GitCommit := $(shell git rev-parse HEAD)
 Date := $(shell date -Iseconds)
 SHELL := /bin/bash
 DOCKER_PLATFORM ?= linux/amd64
+DOCKER_TARGET ?= $(PROJECT_NAME)
 TEST_PKGS ?= ./...
 USECASE_TEST_PKGS ?= ./internal/usecase/impl/...
 K6 ?= $(shell if command -v k6 >/dev/null 2>&1; then command -v k6; elif command -v mise >/dev/null 2>&1 && mise which k6 >/dev/null 2>&1; then mise which k6; else echo k6; fi)
@@ -187,12 +188,11 @@ build: ## build the project
 		go build -ldflags "-s -w -X 'main.Version=$$VERSION' -X 'main.Built=$(Date)' -X 'main.GitCommit=$(GitCommit)'" -o ./bin/$(PROJECT_NAME) ./cmd/$(PROJECT_NAME) \
 	)
 
-docker-image-build: ## build Docker image
+docker-image-build: ## build Docker image for DOCKER_TARGET (radar, geoworker, device-cleanup)
 	docker build \
-		-t $(PROJECT_NAME) \
+		--target $(DOCKER_TARGET) \
+		-t $(DOCKER_TARGET) \
 		--platform $(DOCKER_PLATFORM) \
-		--build-arg BUILT=$(Date) \
-		--build-arg GIT_COMMIT=$(GitCommit) \
 		./
 
 ###########

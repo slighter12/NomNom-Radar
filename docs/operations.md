@@ -77,7 +77,7 @@ migrations have a local apply target.
 
 ### CI migration check
 
-Go CI's `Run checks` job starts the `postgres-master` service from
+Go CI's `Run tests` job starts the `postgres-master` service from
 `docker-compose.yml`, the same PostGIS image and init scripts local development
 uses. With the pinned Goose and the release search path, it applies the three
 sets in the deployment order below, rolls them back to version 0 in reverse
@@ -532,6 +532,12 @@ Important runtime areas include `postgres`, `secretKey`, `googleOAuth.clientId`,
 `auth`, `loginThrottle`, `firebase`, `pubsub`, `pmtiles`, and `deviceCleanup`.
 Prefer environment overrides and Secret Manager for deployed secrets. Do not
 commit local credentials.
+
+`env.stage` (`ENV_STAGE`) must be `local`, `develop`, or `production`; startup
+fails otherwise, including for an unmigrated `env.env` key. Releases render it
+as `production`, the stage of prod, the only target environment; every service
+logs it as `Runtime environment loaded`. A manually applied manifest must
+replace `ENV_STAGE_PLACEHOLDER` itself.
 
 ## Operational Checks
 

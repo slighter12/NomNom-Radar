@@ -5,6 +5,8 @@ set -eu
   "${RUNTIME_SA_EMAIL:?}" "${ALLOWED_HOST:?}" "${GOOGLE_OAUTH_CLIENT_ID:?}" "${CLOUDFLARE_ORIGIN_SECRET:?}"
 fail() { echo 'release: invalid or incompatible deployment template or configuration' >&2; exit 1; }
 case "$PROJECT_NUMBER" in *[!0-9]*|'') fail ;; esac
+# Prod is the only target environment; it runs the production stage.
+export RUNTIME_ENV_STAGE=production
 export CORS_ALLOWED_ORIGINS="${CORS_ALLOWED_ORIGINS:-}"
 export RATE_LIMIT_ENABLED="${RATE_LIMIT_ENABLED:-true}" RATE_LIMIT_RATE="${RATE_LIMIT_RATE:-10}"
 export RATE_LIMIT_BURST="${RATE_LIMIT_BURST:-30}" RATE_LIMIT_EXPIRES_IN="${RATE_LIMIT_EXPIRES_IN:-3m}"
