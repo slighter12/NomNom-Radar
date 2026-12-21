@@ -71,6 +71,7 @@ func (m *RequestLoggerMiddleware) logRequest(c *echo.Context, start time.Time) {
 		slog.String("remote_ip", c.RealIP()),
 		slog.String("user_agent", req.UserAgent()),
 	}
+	attrs = append(attrs, deliveryIDLogAttrs(c)...)
 
 	level := slog.LevelInfo
 	if status >= http.StatusBadRequest || failedAfterCommit {
@@ -108,6 +109,16 @@ func requestIDForLog(c *echo.Context) string {
 	}
 
 	return ""
+}
+
+// deliveryIDLogAttrs returns the delivery_id field when the request context
+// carries one, as worker push deliveries do; other requests log no such field.
+func deliveryIDLogAttrs(c *echo.Context) []slog.Attr {
+	if deliveryID := observability.DeliveryIDFromContext(c.Request().Context()); deliveryID != "" {
+		return []slog.Attr{slog.String("delivery_id", deliveryID)}
+	}
+
+	return nil
 }
 
 func setSourceErrorLog(c *echo.Context, err error) {
