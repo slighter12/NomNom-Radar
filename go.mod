@@ -26,7 +26,7 @@ require (
 	github.com/yeqown/go-qrcode/writer/standard v1.4.0
 	go.uber.org/fx v1.24.0
 	gocloud.dev v0.50.0
-	golang.org/x/crypto v0.61.0
+	golang.org/x/crypto v0.62.0
 	google.golang.org/api v0.319.0
 	gorm.io/driver/postgres v1.6.3
 	gorm.io/gen v0.3.29
