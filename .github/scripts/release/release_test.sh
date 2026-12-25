@@ -107,31 +107,22 @@ jq '.sources.radar="evil.example/image@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 reject env RETRY_BUNDLE_FILE="$tmp/bad-retry.json" bash "$scripts/resolve.sh"
 ok 'retry rejects mismatched environment and untrusted registry'
 unset RETRY_BUNDLE_FILE
-export TARGET_ENVIRONMENT=dev REGISTRY="$DEV_REGISTRY" PROJECT_ID="$DEV_PROJECT_ID" DEV_FAIL=false
-bash "$scripts/resolve.sh" >/dev/null
-[ "$(jq -r .release_sha "$plan")" = "$candidate" ] || fail docs
-ok 'dev latest follows only documentation changes to a complete candidate'
-cp "$tmp/dev.json" "$tmp/short-dev.json"
-jq --arg sha "$candidate" 'map(.tag=$sha)' "$tmp/dev.json" > "$tmp/full-dev.json"
-cp "$tmp/full-dev.json" "$tmp/dev.json"
-bash "$scripts/resolve.sh" >/dev/null
-[ "$(jq -r .release_sha "$plan")" = "$candidate" ] || fail 'legacy dev candidate'
-jq -e '.images == .sources' "$plan" >/dev/null || fail 'dev requires copy'
-cp "$tmp/short-dev.json" "$tmp/dev.json"
-ok 'dev full-SHA-only candidate resolves without any registry mutation'
-printf 'application B\n' > internal/app.txt
-git add .
-git commit -qm new-application
-export CONTROL_SHA=$(git rev-parse HEAD)
 reject bash "$scripts/resolve.sh"
-ok 'dev cannot skip unpublished application changes'
-git revert --no-edit HEAD >/dev/null
-export CONTROL_SHA=$(git rev-parse HEAD)
-reject bash "$scripts/resolve.sh"
-ok 'candidate selection cannot cross release-impacting changes followed by a revert'
+grep -q 'release_ref is required' "$tmp/rejected.out" || fail 'latest selection'
+reject env TARGET_ENVIRONMENT=dev REGISTRY="$DEV_REGISTRY" PROJECT_ID="$DEV_PROJECT_ID" RELEASE_REF="$candidate" bash "$scripts/resolve.sh"
+grep -q 'invalid environment' "$tmp/rejected.out" || fail 'dev target environment'
+ok 'dev deployment and latest selection are rejected'
+printf '[]' > "$tmp/prod.json"
+export DEV_FAIL=false
+env RELEASE_REF="$candidate" bash "$scripts/resolve.sh" >/dev/null
+jq -e --arg digest "$digest" '
+  all(.images | to_entries[]; .value == "registry/prod/example/\(.key)@\($digest)")
+  and all(.sources | to_entries[]; .value == "registry/dev/example/\(.key)@\($digest)")
+' "$plan" >/dev/null || fail 'dev promotion source'
+cp "$tmp/good-prod.json" "$tmp/prod.json"
+ok 'prod resolves a candidate that only the dev registry holds'
 
 # The chosen commit supplies deployment data even when the worktree advances.
-export TARGET_ENVIRONMENT=prod REGISTRY=registry/prod PROJECT_ID=prod
 export BUNDLE_FILE="$tmp/retry.json" SOURCE_DIR="$tmp/source" MANIFEST_DIR="$tmp/manifests"
 export PROJECT_NUMBER=123456 RUNTIME_SA_EMAIL=runtime@example.invalid ALLOWED_HOST='https://example.invalid'
 export GOOGLE_OAUTH_CLIENT_ID='client: "quoted"' CLOUDFLARE_ORIGIN_SECRET='secret: "quoted"'

@@ -2,21 +2,14 @@
 # Runs both in the pinned yq action and in focused local tests.
 set -eu
 : "${BUNDLE_FILE:?}" "${MANIFEST_DIR:?}" "${PROJECT_ID:?}" "${PROJECT_NUMBER:?}" \
-  "${RUNTIME_SA_EMAIL:?}" "${ALLOWED_HOST:?}" "${GOOGLE_OAUTH_CLIENT_ID:?}" "${TARGET_ENVIRONMENT:?}"
+  "${RUNTIME_SA_EMAIL:?}" "${ALLOWED_HOST:?}" "${GOOGLE_OAUTH_CLIENT_ID:?}" "${CLOUDFLARE_ORIGIN_SECRET:?}"
 fail() { echo 'release: invalid or incompatible deployment template or configuration' >&2; exit 1; }
 case "$PROJECT_NUMBER" in *[!0-9]*|'') fail ;; esac
-if [ "$TARGET_ENVIRONMENT" = prod ]; then : "${CLOUDFLARE_ORIGIN_SECRET:?}"; fi
-# Map the release target to the application's environment stages.
-case "$TARGET_ENVIRONMENT" in
-  dev) RUNTIME_ENV_STAGE=develop ;;
-  prod) RUNTIME_ENV_STAGE=production ;;
-  *) fail ;;
-esac
-export RUNTIME_ENV_STAGE
+# Prod is the only target environment; it runs the production stage.
+export RUNTIME_ENV_STAGE=production
 export CORS_ALLOWED_ORIGINS="${CORS_ALLOWED_ORIGINS:-}"
 export RATE_LIMIT_ENABLED="${RATE_LIMIT_ENABLED:-true}" RATE_LIMIT_RATE="${RATE_LIMIT_RATE:-10}"
 export RATE_LIMIT_BURST="${RATE_LIMIT_BURST:-30}" RATE_LIMIT_EXPIRES_IN="${RATE_LIMIT_EXPIRES_IN:-3m}"
-export CLOUDFLARE_ORIGIN_SECRET="${CLOUDFLARE_ORIGIN_SECRET:-}"
 RELEASE_SHA=$(yq -r '.release_sha' "$BUNDLE_FILE")
 export RELEASE_SHA
 rules="$(dirname "$0")/render.yq"

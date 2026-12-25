@@ -7,7 +7,7 @@ on:
         description: "Target environment"
         required: true
         type: choice
-        options: [dev, prod]
+        options: [prod]
       operation:
         description: "Operational action"
         required: true
@@ -68,11 +68,6 @@ jobs:
           remote_sha=$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/heads/main" --jq .object.sha)
           if [ "${remote_sha}" != "${CONTROL_SHA}" ]; then
             echo "::error::Main advanced after dispatch; start a new operation run."
-            exit 1
-          fi
-          if [ "${OPERATION}" = sync-cloudflare-origin-secret ] \
-            && [ "${{ inputs.environment }}" != prod ]; then
-            echo "::error::Cloudflare origin synchronization is prod-only."
             exit 1
           fi
           if [ "${OPERATION}" != sync-cloudflare-origin-secret ]; then

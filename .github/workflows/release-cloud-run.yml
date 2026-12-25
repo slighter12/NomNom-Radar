@@ -7,9 +7,9 @@ on:
         description: Target environment
         required: true
         type: choice
-        options: [dev, prod]
+        options: [prod]
       release_ref:
-        description: "Candidate SHA or vX.Y.Z. Required for prod; empty selects latest for dev."
+        description: "Candidate SHA or vX.Y.Z. Required unless retry_run_id is set."
         required: false
         default: ""
         type: string
@@ -194,7 +194,6 @@ jobs:
           retention-days: 30
 
       - name: Publish planned images
-        if: inputs.environment == 'prod'
         id: images
         uses: ./.github/actions/publish-images
         env:
