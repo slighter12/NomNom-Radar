@@ -17,7 +17,7 @@ require (
 	github.com/knadh/koanf/v2 v2.4.1
 	github.com/labstack/echo/v5 v5.5.0
 	github.com/makiuchi-d/gozxing v0.1.1
-	github.com/paulmach/orb v0.14.0
+	github.com/paulmach/orb v0.15.0
 	github.com/protomaps/go-pmtiles v1.31.2
 	github.com/slighter12/go-lib/database/postgres v1.2.0
 	github.com/slighter12/go-lib/errors/stack v1.0.1
