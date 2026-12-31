@@ -22,7 +22,7 @@ require (
 	github.com/slighter12/go-lib/database/postgres v1.2.0
 	github.com/slighter12/go-lib/errors/stack v1.0.1
 	github.com/stretchr/testify v1.12.1
-	github.com/yeqown/go-qrcode/v2 v2.3.0
+	github.com/yeqown/go-qrcode/v2 v2.3.1
 	github.com/yeqown/go-qrcode/writer/standard v1.4.0
 	go.uber.org/fx v1.24.0
 	gocloud.dev v0.51.0
